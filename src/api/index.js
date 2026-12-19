@@ -56,6 +56,9 @@ export const groupApi = {
   members: (groupid) => post("/getgroupmembers", { clickedGroupid: groupid }),
   info: (groupid) => post("/fetchGroupInfo", { clickedGroupid: groupid }),
   rename: (groupid, newName) => post("/updateGroupName", { groupid, newName }),
+  leave: (groupid) => post("/leavegroup", { groupid }),
+  // Admin only: deletes the group and its messages for every member.
+  remove: (groupid) => post("/deletegroup", { groupid }),
 };
 
 export const messageApi = {

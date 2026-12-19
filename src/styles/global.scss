@@ -215,6 +215,16 @@ a {
     }
   }
 
+  &--danger {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+
+    &:hover:not(:disabled) {
+      background: var(--color-danger);
+      color: #fff;
+    }
+  }
+
   &--sm {
     height: 32px;
     padding: 0 12px;

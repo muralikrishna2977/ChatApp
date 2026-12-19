@@ -68,8 +68,17 @@ function RenameForm({ group, onRenamed, onDone }) {
 }
 
 // Right drawer with group details, members, rename and add-members.
-export default function GroupInfoDrawer({ group, contacts, onClose, onRenamed, onNotify }) {
+export default function GroupInfoDrawer({
+  group,
+  contacts,
+  onClose,
+  onRenamed,
+  onRemoved,
+  onNotify,
+}) {
   const [createdAt, setCreatedAt] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [removing, setRemoving] = useState(null); // "leave" | "delete" while a request runs
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -88,6 +97,7 @@ export default function GroupInfoDrawer({ group, contacts, onClose, onRenamed, o
       .then(([info, list]) => {
         if (cancelled) return;
         setCreatedAt(info.groupinfo?.created_at ?? null);
+        setIsAdmin(Boolean(info.groupinfo?.isAdmin));
         setMembers(list.groupMembers ?? []);
         setLoadError("");
       })
@@ -124,6 +134,30 @@ export default function GroupInfoDrawer({ group, contacts, onClose, onRenamed, o
       onNotify(getErrorMessage(err, "Could not add members."));
     } finally {
       setSavingMembers(false);
+    }
+  }
+
+  async function handleLeave() {
+    if (!window.confirm(`Exit “${group.name}”? You will no longer see or send messages in this group.`)) return;
+    setRemoving("leave");
+    try {
+      await groupApi.leave(group.id);
+      onRemoved(group.id, `You left “${group.name}”`);
+    } catch (err) {
+      onNotify(getErrorMessage(err, "Could not exit the group."));
+      setRemoving(null);
+    }
+  }
+
+  async function handleDelete() {
+    if (!window.confirm(`Delete “${group.name}” for everyone? All its messages will be removed. This cannot be undone.`)) return;
+    setRemoving("delete");
+    try {
+      await groupApi.remove(group.id);
+      onRemoved(group.id, `Group “${group.name}” deleted`);
+    } catch (err) {
+      onNotify(getErrorMessage(err, "Could not delete the group."));
+      setRemoving(null);
     }
   }
 
@@ -222,6 +256,31 @@ export default function GroupInfoDrawer({ group, contacts, onClose, onRenamed, o
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {!loading && !loadError && (
+          <div className="panel__danger-zone">
+            <button
+              type="button"
+              className="btn btn--danger btn--block"
+              onClick={handleLeave}
+              disabled={Boolean(removing)}
+            >
+              {removing === "leave" ? <Spinner size="sm" label="Exiting group" /> : <Icon name="logOut" size={16} />}
+              Exit group
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className="btn btn--danger btn--block"
+                onClick={handleDelete}
+                disabled={Boolean(removing)}
+              >
+                {removing === "delete" ? <Spinner size="sm" label="Deleting group" /> : <Icon name="trash" size={16} />}
+                Delete group
+              </button>
+            )}
           </div>
         )}
       </div>

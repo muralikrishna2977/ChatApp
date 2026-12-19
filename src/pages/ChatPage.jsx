@@ -130,6 +130,25 @@ function ChatWorkspace({ user }) {
     [selectConversation, showToast]
   );
 
+  // We exited the group, or it was deleted (by us or, via the socket, by its admin).
+  const handleGroupRemoved = useCallback(
+    (groupid, notice) => {
+      setGroups((prev) => prev.filter((g) => g.groupid !== groupid));
+      setActive((prev) => (prev?.type === "group" && prev.id === groupid ? null : prev));
+      setGroupInfoOpen(false);
+      if (notice) showToast(notice, "success");
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (!socket) return;
+    const onGroupDeleted = ({ groupid, name }) =>
+      handleGroupRemoved(groupid, `Group “${name || "Untitled"}” was deleted`);
+    socket.on("group-deleted", onGroupDeleted);
+    return () => socket.off("group-deleted", onGroupDeleted);
+  }, [socket, handleGroupRemoved]);
+
   const handleGroupRenamed = useCallback((groupid, name) => {
     setGroups((prev) => prev.map((g) => (g.groupid === groupid ? { ...g, name } : g)));
     setActive((prev) => (prev?.type === "group" && prev.id === groupid ? { ...prev, name } : prev));
@@ -323,6 +342,7 @@ function ChatWorkspace({ user }) {
             contacts={contacts}
             onClose={closeGroupInfo}
             onRenamed={handleGroupRenamed}
+            onRemoved={handleGroupRemoved}
             onNotify={showToast}
           />
         )}
