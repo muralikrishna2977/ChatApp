@@ -33,6 +33,7 @@ export default function MessageList({
   error,
   onLoadOlder,
   onReply,
+  onDelete,
 }) {
   const listRef = useRef(null);
   const restoreRef = useRef(null); // scroll position to restore after older messages prepend
@@ -134,6 +135,7 @@ export default function MessageList({
               isGroup={isGroup}
               continued={continued}
               onReply={onReply}
+              onDelete={onDelete}
               onOpenImage={setLightboxImage}
               onMediaLoad={handleMediaLoad}
             />

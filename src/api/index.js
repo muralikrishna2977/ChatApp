@@ -65,6 +65,9 @@ export const messageApi = {
   // Also joins our socket to the group room on the server.
   groupInitial: (groupid) => post("/createroomforgroupandfetchhistory", { groupid }),
   groupBefore: (groupid, time) => post("/fetchhistoryforgroup", { groupid, time }),
+  // Only the sender can delete; the server finds the message by our id + its timestamp.
+  deleteDirect: (reciverid, time) => post("/deletemessage", { reciverid, time }),
+  deleteGroup: (groupid, time) => post("/deletegroupmessage", { groupid, time }),
 };
 
 export async function uploadFile(file) {

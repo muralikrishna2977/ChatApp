@@ -1,15 +1,18 @@
 // The server returns messages in several shapes (direct history, group history,
 // group socket events). Everything is normalized to one shape before rendering:
 //
-// { key, senderId, senderName, isMine, text, time, fileUrl, fileName, fileType, replyTo }
+// { key, senderId, senderName, isMine, text, time, fileUrl, fileName, fileType, replyTo, deleted }
+//
+// A message is identified by its sender and timestamp (see `key`); only the sender
+// can delete it, so (senderId, time) is enough for the server to find it.
 
 export function conversationKey(type, id) {
   return `${type}:${id}`;
 }
 
-function normalize({ senderId, senderName, text, time, fileUrl, fileName, fileType, replyTo }, selfId) {
+function normalize({ senderId, senderName, text, time, fileUrl, fileName, fileType, replyTo, deleted }, selfId) {
   const stamp = String(time);
-  return {
+  const message = {
     key: `${senderId}:${stamp}`,
     senderId,
     senderName: senderName || null,
@@ -20,7 +23,29 @@ function normalize({ senderId, senderName, text, time, fileUrl, fileName, fileTy
     fileName: fileName || "",
     fileType: fileType || null,
     replyTo: replyTo || null,
+    deleted: false,
   };
+  return deleted ? markDeleted(message) : message;
+}
+
+// Strips a message down to the "This message is deleted" placeholder.
+export function markDeleted(message) {
+  return {
+    ...message,
+    text: "",
+    fileUrl: null,
+    fileName: "",
+    fileType: null,
+    replyTo: null,
+    deleted: true,
+  };
+}
+
+// A reply quoting a deleted message should no longer show the quoted content.
+export function markReplyDeleted(message, senderId, time) {
+  const reply = message.replyTo;
+  if (!reply || reply.deleted || reply.senderId !== senderId || reply.time !== time) return message;
+  return { ...message, replyTo: { ...reply, text: "", fileType: undefined, deleted: true } };
 }
 
 export function fromDirectMessage(raw, selfId) {
@@ -33,6 +58,7 @@ export function fromDirectMessage(raw, selfId) {
       fileName: raw.fileName ?? raw.filename,
       fileType: raw.fileType,
       replyTo: raw.replyTo,
+      deleted: raw.deleted,
     },
     selfId
   );
@@ -49,6 +75,7 @@ export function fromGroupHistory(raw, selfId) {
       fileName: raw.fileName,
       fileType: raw.fileType,
       replyTo: raw.replyTo,
+      deleted: raw.deleted,
     },
     selfId
   );
@@ -65,6 +92,7 @@ export function fromGroupEvent(event, selfId) {
       fileName: event.fileName,
       fileType: event.fileType,
       replyTo: event.replyTo,
+      deleted: event.deleted,
     },
     selfId
   );

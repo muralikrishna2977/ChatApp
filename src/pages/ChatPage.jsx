@@ -57,11 +57,12 @@ function ChatWorkspace({ user }) {
   const presence = usePresence(socket, activeContactId);
   const { isTyping, notifyTyping } = useTyping(socket, activeContactId);
   const unread = useUnreadCounts(socket, activeKey);
-  const { messages, loading, hasMore, error, loadOlder, appendMessage } = useConversation({
-    socket,
-    selfId,
-    conversation: active,
-  });
+  const { messages, loading, hasMore, error, loadOlder, appendMessage, markMessageDeleted } =
+    useConversation({
+      socket,
+      selfId,
+      conversation: active,
+    });
 
   useEffect(() => {
     let cancelled = false;
@@ -139,6 +140,7 @@ function ChatWorkspace({ user }) {
     (message) => {
       setReplyTo({
         senderId: message.senderId,
+        time: message.time,
         senderName: message.isMine ? displayName : message.senderName || active?.name || "Contact",
         text: message.text,
         fileType: message.fileUrl ? message.fileType : undefined,
@@ -148,6 +150,33 @@ function ChatWorkspace({ user }) {
   );
 
   const cancelReply = useCallback(() => setReplyTo(null), []);
+
+  // Senders can delete their own messages/files at any time. Both sides then see
+  // "This message was deleted" in its place.
+  const handleDelete = useCallback(
+    async (message) => {
+      if (!active || !message.isMine || message.deleted) return;
+      if (!window.confirm("Delete this message for everyone?")) return;
+
+      const targetKey = activeKey;
+      try {
+        if (active.type === "group") {
+          await messageApi.deleteGroup(active.id, message.time);
+        } else {
+          await messageApi.deleteDirect(active.id, message.time);
+        }
+        markMessageDeleted(message.senderId, message.time, targetKey);
+        // Don't keep quoting a message that no longer exists.
+        setReplyTo((prev) =>
+          prev && prev.senderId === message.senderId && prev.time === message.time ? null : prev
+        );
+      } catch (err) {
+        console.error("Failed to delete message:", err);
+        showToast(getErrorMessage(err, "Message could not be deleted. Please try again."));
+      }
+    },
+    [active, activeKey, markMessageDeleted, showToast]
+  );
 
   const handleSend = useCallback(
     async ({ text, file }) => {
@@ -253,6 +282,7 @@ function ChatWorkspace({ user }) {
               error={error}
               onLoadOlder={loadOlder}
               onReply={handleReply}
+              onDelete={handleDelete}
             />
             <Composer
               key={`composer:${activeKey}`}

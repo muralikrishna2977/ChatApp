@@ -38,6 +38,7 @@ export function attachmentLabel(fileType) {
 
 export function replyPreviewText(reply) {
   if (!reply) return "";
+  if (reply.deleted) return "This message is deleted";
   if (reply.fileType) {
     const label = attachmentLabel(reply.fileType);
     return reply.text ? `${label} · ${reply.text}` : label;

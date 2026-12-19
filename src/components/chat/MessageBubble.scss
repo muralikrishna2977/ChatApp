@@ -118,6 +118,24 @@
     opacity: 0.85;
   }
 
+  &__quote--deleted &__quote-text {
+    font-style: italic;
+  }
+
+  // ── Deleted placeholder ──
+  &__deleted {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-style: italic;
+    line-height: 1.45;
+    opacity: 0.75;
+
+    > svg {
+      flex-shrink: 0;
+    }
+  }
+
   // ── Text + timestamp ──
   &__text {
     white-space: pre-wrap;
@@ -268,6 +286,10 @@
 
     &:hover {
       color: var(--color-primary);
+    }
+
+    &--danger:hover {
+      color: var(--color-danger, #e5484d);
     }
   }
 

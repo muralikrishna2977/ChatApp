@@ -43,8 +43,17 @@ function Attachment({ kind, url, name, type, onOpenImage, onMediaLoad }) {
   );
 }
 
-function MessageBubble({ message, selfId, isGroup, continued, onReply, onOpenImage, onMediaLoad }) {
-  const { isMine, senderName, text, time, fileUrl, fileName, fileType, replyTo } = message;
+function MessageBubble({
+  message,
+  selfId,
+  isGroup,
+  continued,
+  onReply,
+  onDelete,
+  onOpenImage,
+  onMediaLoad,
+}) {
+  const { isMine, senderName, text, time, fileUrl, fileName, fileType, replyTo, deleted } = message;
   const [copied, setCopied] = useState(false);
 
   const kind = fileUrl ? fileKind(fileType) : null;
@@ -87,8 +96,16 @@ function MessageBubble({ message, selfId, isGroup, continued, onReply, onOpenIma
           </span>
         )}
 
+        {deleted && (
+          <p className="msg__deleted">
+            <Icon name="ban" size={14} />
+            This message is deleted
+            <span className="msg__time-spacer" aria-hidden="true" />
+          </p>
+        )}
+
         {replyTo && (
-          <div className="msg__quote">
+          <div className={cx("msg__quote", replyTo.deleted && "msg__quote--deleted")}>
             <span className="msg__quote-author">{replyAuthor(replyTo, selfId)}</span>
             <span className="msg__quote-text">{replyPreviewText(replyTo)}</span>
           </div>
@@ -115,28 +132,41 @@ function MessageBubble({ message, selfId, isGroup, continued, onReply, onOpenIma
         <time className="msg__time">{formatTime(time)}</time>
       </div>
 
-      <div className="msg__actions">
-        <button
-          type="button"
-          className="msg__action"
-          onClick={() => onReply(message)}
-          aria-label="Reply"
-          title="Reply"
-        >
-          <Icon name="reply" size={16} />
-        </button>
-        {text && (
+      {!deleted && (
+        <div className="msg__actions">
           <button
             type="button"
             className="msg__action"
-            onClick={handleCopy}
-            aria-label={copied ? "Copied" : "Copy text"}
-            title={copied ? "Copied" : "Copy"}
+            onClick={() => onReply(message)}
+            aria-label="Reply"
+            title="Reply"
           >
-            <Icon name={copied ? "check" : "copy"} size={16} />
+            <Icon name="reply" size={16} />
           </button>
-        )}
-      </div>
+          {isMine && onDelete && (
+            <button
+              type="button"
+              className="msg__action msg__action--danger"
+              onClick={() => onDelete(message)}
+              aria-label={fileUrl ? "Delete file" : "Delete message"}
+              title="Delete"
+            >
+              <Icon name="trash" size={16} />
+            </button>
+          )}
+          {text && (
+            <button
+              type="button"
+              className="msg__action"
+              onClick={handleCopy}
+              aria-label={copied ? "Copied" : "Copy text"}
+              title={copied ? "Copied" : "Copy"}
+            >
+              <Icon name={copied ? "check" : "copy"} size={16} />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

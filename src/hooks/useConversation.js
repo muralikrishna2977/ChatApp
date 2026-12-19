@@ -6,6 +6,8 @@ import {
   fromDirectMessage,
   fromGroupEvent,
   fromGroupHistory,
+  markDeleted,
+  markReplyDeleted,
 } from "../utils/messages.js";
 
 const EMPTY = [];
@@ -121,7 +123,22 @@ export function useConversation({ socket, selfId, conversation }) {
     setThread((prev) => (prev.key === forKey ? { ...prev, items: [...prev.items, message] } : prev));
   }, []);
 
-  // Live messages for the open conversation.
+  // Replaces a message with the "deleted" placeholder, and blanks quotes of it in replies.
+  const markMessageDeleted = useCallback((senderId, time, forKey) => {
+    setThread((prev) => {
+      if (prev.key !== forKey) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((m) =>
+          m.senderId === senderId && m.time === time && !m.deleted
+            ? markDeleted(m)
+            : markReplyDeleted(m, senderId, time)
+        ),
+      };
+    });
+  }, []);
+
+  // Live messages and deletions for the open conversation.
   useEffect(() => {
     if (!socket || !key) return;
 
@@ -129,16 +146,30 @@ export function useConversation({ socket, selfId, conversation }) {
       const onDirect = (data) => {
         if (data.senderid === id) appendMessage(fromDirectMessage(data, selfId), key);
       };
+      const onDeleted = (data) => {
+        if (data.senderid === id) markMessageDeleted(data.senderid, String(data.time), key);
+      };
       socket.on("recived_message", onDirect);
-      return () => socket.off("recived_message", onDirect);
+      socket.on("message-deleted", onDeleted);
+      return () => {
+        socket.off("recived_message", onDirect);
+        socket.off("message-deleted", onDeleted);
+      };
     }
 
     const onGroup = (data) => {
       if (data.roomId === id) appendMessage(fromGroupEvent(data, selfId), key);
     };
+    const onGroupDeleted = (data) => {
+      if (data.roomId === id) markMessageDeleted(data.senderid, String(data.time), key);
+    };
     socket.on("receive-group-message", onGroup);
-    return () => socket.off("receive-group-message", onGroup);
-  }, [socket, key, type, id, selfId, appendMessage]);
+    socket.on("group-message-deleted", onGroupDeleted);
+    return () => {
+      socket.off("receive-group-message", onGroup);
+      socket.off("group-message-deleted", onGroupDeleted);
+    };
+  }, [socket, key, type, id, selfId, appendMessage, markMessageDeleted]);
 
   return {
     key,
@@ -148,5 +179,6 @@ export function useConversation({ socket, selfId, conversation }) {
     error,
     loadOlder,
     appendMessage,
+    markMessageDeleted,
   };
 }
